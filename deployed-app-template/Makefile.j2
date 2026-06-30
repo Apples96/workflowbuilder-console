@@ -1,0 +1,29 @@
+# Convenience wrapper around docker compose so operators don't have to
+# memorise the --env-file flag. POSTGRES_* live in docker-api.env and
+# are interpolated by compose into the db service's environment.
+
+.PHONY: up down logs build ps validate-env
+
+# `validate-env` is a host-side preflight that catches empty/short/
+# numeric DJANGO_SUPERUSER_PASSWORD and other missing-required-var
+# footguns in ~1s — long before docker starts a 30s build → DB warmup
+# → migrate cycle. The web-init compose service still runs Django's
+# full validate_password as a backstop, but the preflight gives a
+# single clear error in the typical case.
+up: validate-env
+	docker compose --env-file docker-api.env up --build
+
+down:
+	docker compose --env-file docker-api.env down
+
+logs:
+	docker compose --env-file docker-api.env logs -f
+
+build:
+	docker compose --env-file docker-api.env build
+
+ps:
+	docker compose --env-file docker-api.env ps
+
+validate-env:
+	@./validate-env.sh docker-api.env

@@ -1,0 +1,11 @@
+Django>=4.2,<5.0
+psycopg2-binary>=2.9
+django-q2>=1.6
+django-storages[s3]>=1.14
+gunicorn>=21.2
+whitenoise>=6.6
+
+# Reporting renderers, vendored from api/reporting at export time.
+reportlab>=4.0.0
+python-docx>=1.1.0
+pydantic>=2.0,<3.0

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}New run — {{ workflow_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>New run</h1>
+    <p class="meta">{{ workflow_name }}</p>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% for field in form %}
+            <p>
+                <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label><br>
+                {{ field }}
+                {% if field.help_text %}<br><span class="meta">{{ field.help_text }}</span>{% endif %}
+                {% if field.errors %}<br><span style="color:#a02020">{{ field.errors|striptags }}</span>{% endif %}
+            </p>
+        {% endfor %}
+        <button class="btn" type="submit">Run workflow</button>
+    </form>
+</div>
+{% endblock %}

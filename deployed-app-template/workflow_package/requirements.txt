@@ -1,0 +1,4 @@
+# Runtime deps for the vendored workflow_package. Mirrors what the
+# standalone Paradigm client and combined.py import.
+aiohttp>=3.9
+requests>=2.31

@@ -1,0 +1,9 @@
+# Developer dependencies — adds the browser-test stack on top of the
+# backend test deps in requirements-test.txt. Heavyweight (Chromium binary
+# is ~150MB), so it's split out so backend-only contributors can stay on
+# requirements-test.txt and still run `pytest tests/` (browser tests skip
+# themselves when pytest-playwright is missing — see
+# tests/browser/conftest.py).
+-r requirements-test.txt
+
+pytest-playwright>=0.5.0

@@ -1,0 +1,36 @@
+# Test-time dependencies the backend test suite needs but the runtime does
+# not. Install with `pip install -r requirements-test.txt` to get the full
+# pytest stack used by .gitlab-ci.yml's test-unit and test-integration jobs.
+#
+# Keep this file lean: the heavier browser/exporter test deps live in
+# requirements-dev.txt. Adding a heavy dep here forces every CI job to pay
+# for it on every push.
+-r requirements.txt
+
+# Used by tests/test_unit_gitlab_ci.py to parse and assert on
+# .gitlab-ci.yml. Not a runtime dep — keep it out of requirements.txt.
+pyyaml>=6.0
+
+# Cobertura XML coverage report consumed by GitLab's MR coverage widget
+# (see .gitlab-ci.yml :: test-integration).
+pytest-cov>=4.0
+
+# pytest-django gives us per-test transaction rollback for the deployed-app
+# integration tests in tests/exporter/test_django_integration.py — without
+# it state leaks between tests. Skipped via pytest.importorskip when
+# missing, so omitting it from a quick local run still works.
+pytest-django>=4.0
+
+# Used by tests/reporting/test_render_pdf.py to parse generated PDFs.
+pypdf>=4.0.0
+
+# Mocks aiohttp.ClientSession for tests/bug_report/ — keeps GitLab calls offline.
+aioresponses>=0.7.0
+
+# Enables `pytest --timeout=N`. No in-tree consumer is intentional — the
+# spec at docs/superpowers/specs/2026-05-15-test-harness-resilience-design.md
+# explicitly excludes a project-wide default. Kept for ad-hoc invocations
+# (Stop-hook checks, `pytest --timeout=300 ...` from a contributor's shell)
+# so a fresh checkout doesn't error with `unrecognized arguments: --timeout`.
+# pytest plugin, not a runtime dep — belongs here, not in requirements.txt.
+pytest-timeout>=2.4.0

@@ -1,0 +1,202 @@
+# Eval manifest for the workflow builder test suite.
+# Each test references a workflow file and declares assertions to check.
+
+tests:
+  - name: single-doc-extraction
+    workflow_file: tests/e2e-workflows/test-single-doc-extraction.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_has_output
+        cell_name_contains: "extract"
+        output_variable: "holder_siret"
+        check: not_empty
+      - type: cell_has_output
+        cell_name_contains: "extract"
+        output_variable: "holder_name"
+        check: not_empty
+      - type: cell_count_gte
+        min_cells: 2
+      - type: total_time_under
+        max_seconds: 480
+    tags: [extraction, single-doc, en]
+    # Consumed by tests/qa/qa_roundtrip.py to gate which legs of the QA matrix
+    # run for this workflow. Omit the field on other tests so they stay in
+    # baseline-only mode and don't accidentally pull the heavy docker leg in.
+    roundtrips: [baseline, hydrate, deploy-web, docker]
+
+  - name: cross-doc-comparison
+    workflow_file: tests/e2e-workflows/test-cross-doc-comparison.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 3
+      - type: total_time_under
+        max_seconds: 600
+    tags: [extraction, multi-doc, comparison, fr]
+
+  - name: conditional-cross-doc
+    workflow_file: tests/e2e-workflows/test-conditional-cross-doc.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 3
+      - type: total_time_under
+        max_seconds: 600
+    tags: [conditional, checkbox, cross-doc, fr]
+    roundtrips: [baseline, hydrate, deploy-web, docker]
+
+  - name: math-validation
+    workflow_file: tests/e2e-workflows/test-math-validation.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 3
+      - type: total_time_under
+        max_seconds: 600
+    tags: [math, validation, multi-doc, en]
+
+  - name: external-api
+    workflow_file: tests/e2e-workflows/test-external-api.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 2
+      - type: total_time_under
+        max_seconds: 480
+    tags: [api, extraction, fr]
+    roundtrips: [baseline, hydrate, deploy-web, docker]
+
+  - name: parallel-extraction
+    workflow_file: tests/e2e-workflows/test-parallel-extraction.md
+    assertions:
+      - type: all_cells_completed
+      - type: has_parallel_layer
+      - type: cell_count_gte
+        min_cells: 4
+      - type: total_time_under
+        max_seconds: 600
+    tags: [parallel, multi-doc, aggregation, en]
+    roundtrips: [baseline, hydrate, deploy-web, docker]
+
+  - name: criteria-screening
+    workflow_file: tests/e2e-workflows/test-criteria-screening.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 3
+      - type: total_time_under
+        max_seconds: 600
+    tags: [criteria, screening, multi-doc, fr]
+
+  - name: doc-completeness
+    workflow_file: tests/e2e-workflows/test-doc-completeness.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 2
+      - type: total_time_under
+        max_seconds: 480
+    tags: [completeness, validation, single-doc, en]
+
+  - name: structured-report
+    workflow_file: tests/e2e-workflows/test-structured-report.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 3
+      - type: cell_has_output
+        cell_name_contains: "report"
+        output_variable: "final_result"
+        check: not_empty
+      - type: output_matches_pattern
+        cell_name_contains: "report"
+        output_variable: "final_result"
+        pattern: "\\|.*Field.*\\|.*Value.*\\|"
+      - type: total_time_under
+        max_seconds: 600
+    tags: [report, output-example, multi-doc, en]
+    roundtrips: [baseline, hydrate, deploy-web, docker]
+
+  - name: structured-consolidation
+    workflow_file: tests/e2e-workflows/test-structured-consolidation.md
+    assertions:
+      - type: all_cells_completed
+      - type: no_cell_failed
+      - type: cell_count_gte
+        min_cells: 5
+      - type: cell_has_output
+        cell_name_contains: "consolidat"
+        output_variable: "consolidated_records"
+        check: not_empty
+      - type: cell_has_output
+        cell_name_contains: "stat"
+        output_variable: "stats"
+        check: not_empty
+      - type: cell_has_output
+        cell_name_contains: "report"
+        output_variable: "final_result"
+        check: not_empty
+      - type: output_matches_pattern
+        cell_name_contains: "report"
+        output_variable: "final_result"
+        pattern: "\\|.*Category.*\\|.*DC4.*\\|.*Acte.*\\|.*Match.*\\|"
+      - type: total_time_under
+        max_seconds: 900
+    tags: [consolidation, structured, multi-doc, regression, fr]
+
+  - name: compliance-matrix
+    workflow_file: tests/e2e-workflows/test-compliance-matrix.md
+    # Guards the 2026-05-23 evaluator truncation crash (MR !44): forces a cell
+    # to emit a List[dict] whose json.dumps representation exceeds 4000 chars
+    # AND contains `{` chars, exercising the _truncate_with_notice path.
+    assertions:
+      - type: all_cells_completed
+      - type: no_cell_failed
+      - type: cell_count_gte
+        min_cells: 4
+      - type: cell_has_output
+        cell_name_contains: "DC4"
+        output_variable: "dc4_matrix"
+        check: length_gte
+        min_length: 4000
+      - type: cell_has_output
+        cell_name_contains: "compliance"
+        output_variable: "compliance_matrix"
+        check: not_empty
+      - type: cell_has_output
+        cell_name_contains: "report"
+        output_variable: "final_result"
+        check: not_empty
+      - type: total_time_under
+        max_seconds: 900
+    tags: [consolidation, structured, multi-doc, regression, large-output, fr]
+
+  - name: email-attachment-extraction
+    workflow_file: tests/e2e-workflows/test-email-attachment-extraction.md
+    assertions:
+      - type: all_cells_completed
+      - type: cell_count_gte
+        min_cells: 3
+      - type: cell_has_output
+        cell_name_contains: "email"
+        output_variable: "email_subject"
+        check: not_empty
+      - type: cell_has_output
+        cell_name_contains: "investment"
+        output_variable: "company_name"
+        check: not_empty
+      - type: cell_has_output
+        cell_name_contains: "report"
+        output_variable: "final_report"
+        check: not_empty
+      - type: output_matches_pattern
+        cell_name_contains: "report"
+        output_variable: "final_report"
+        pattern: "(?i)emad bakeries"
+      - type: llm_judge
+        cell_name_contains: "report"
+        prompt: "Does the report contain both email metadata (sender, date, subject) AND investment details (company name, sector, financial metrics) combined into a structured format? The report should NOT contain error messages or 'not available' placeholders."
+        pass_threshold: 0.7
+      - type: total_time_under
+        max_seconds: 750
+    tags: [extraction, multi-doc, aggregation, report, en]

@@ -1,0 +1,61 @@
+"""Upload form, generated from ``expected_input_files`` at export time.
+
+Each slot is one ``forms.FileField``; required-ness is stamped in by
+the Jinja2 template so the engineer doesn't have to hand-edit a form
+class per workflow.
+"""
+
+from django import forms
+from django.core.exceptions import ValidationError
+
+# Single-file ceiling. Aligns with the nginx ``client_max_body_size`` in
+# conf/nginx/nginx.prod.conf — bump both together.
+MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024
+# Sum across every slot in one submission. Defends against a logged-in
+# user filling disk by chaining many max-size uploads.
+MAX_TOTAL_SIZE_BYTES = 200 * 1024 * 1024
+
+
+class WorkflowRunForm(forms.Form):
+    """Auto-generated from the workflow's expected_input_files."""
+
+    user_input = forms.CharField(
+        label="Instructions",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Optional natural-language instructions passed to execute_workflow().",
+    )
+{% for slot in expected_input_files %}
+    {{ slot.slot_name }} = forms.FileField(
+        label={{ slot.label|tojson }},
+        required={{ slot.required }},
+    )
+{% endfor %}
+
+    @property
+    def file_slots(self):
+        """Names of the FileField slots, used to iterate when persisting uploads."""
+        return [{% for slot in expected_input_files %}{{ slot.slot_name|tojson }},{% endfor %}]
+
+    def clean(self):
+        cleaned = super().clean()
+        total = 0
+        for slot in self.file_slots:
+            f = cleaned.get(slot)
+            if not f:
+                continue
+            if f.size > MAX_FILE_SIZE_BYTES:
+                self.add_error(
+                    slot,
+                    ValidationError(
+                        "File too large (limit %(limit)s MB).",
+                        params={"limit": MAX_FILE_SIZE_BYTES // (1024 * 1024)},
+                    ),
+                )
+            total += f.size
+        if total > MAX_TOTAL_SIZE_BYTES:
+            raise ValidationError(
+                "Total upload size exceeds %(limit)s MB.",
+                params={"limit": MAX_TOTAL_SIZE_BYTES // (1024 * 1024)},
+            )
+        return cleaned

@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:13
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    env_file:
+      - docker-api.env
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    # DEBUG=1 -> Q_CLUSTER.sync=True so we don't need a worker container
+    # in dev. Drop the qworker service from this compose for the same reason.
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/code
+    ports:
+      - "8001:8000"
+    env_file:
+      - docker-api.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DOCKER=1
+      - DEBUG=1
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

@@ -1,0 +1,122 @@
+# Environment variables
+.env
+
+# Saved-workflows SQLite DB (created at runtime)
+api/data/
+
+# Browser-test SQLite DBs (created/cleaned by tests/browser/conftest.py;
+# this guards against orphaned files if a test crashes mid-run).
+tests/browser/.test-db-*.sqlite*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Dossier professionnel (ne pas commiter)
+dossier_professionnel/
+
+# Documentation d'analyse (ne pas commiter)
+COMPTE_RENDU_PROJET.md
+ANALYSE_PROBLEMES_ET_AMELIORATIONS.md
+ANALYSE_ROBUSTESSE_WORKFLOW_GENERATOR.md
+CODE_MORT.md
+index.html.old
+
+# Analyses de workflow senior (ne pas commiter)
+ANALYSE_WORKFLOW_SENIOR_UGAP_DC4.md
+COMPARAISON_WORKFLOWS.md
+RESUME_EXECUTIF_MILO.md
+test_workflow_dc4_simplifie.md
+TEST_UGAP_DC4_JANVIER_2025.md
+RAPPORT_TEST_UGAP_DC4.md
+
+# Test files — ignore scratch experiments at the project ROOT, not real
+# tests inside tests/. Use a leading "/" so the pattern is anchored.
+/test_*.py
+/test_*.json
+tests/e2e-workflows/
+
+# Local fixture storage — copies of user-uploaded files captured at upload
+# time so workflow packages can ship the original input examples. Local-only
+# state; not for version control.
+data/fixtures/
+
+# Log files
+*.log
+
+# Startup scripts with API keys
+start.bat
+.vercel
+
+# Documentation files (drafts and comparisons)
+AMELIORATIONS_WORKFLOW_BUILDER.md
+COMPARISON_ARCHITECTURES.md
+GUIDED_FEATURES.md
+workflow_description_traitement_factures.txt
+
+# Workflow description files (contain business logic - keep specific ones in repo)
+workflow_ugap_description*.txt
+workflow_*_description*.txt
+!workflow_description_analyse_cv.md
+!workflow_ugap_description_v5_LN.txt
+
+# Temporary files and diagrams (keep schema)
+_temp_diagrams/
+!_temp_diagrams/workflow-builder-schema.html
+workflow_description_*.md
+!workflow_description_analyse_cv.md
+
+# Eval suite run artifacts — keep .gitkeep but ignore generated reports
+tests/eval/reports/eval-*.json
+
+# QA roundtrip run artifacts — same pattern: keep .gitkeep, ignore generated reports
+tests/qa/reports/qa-*.json
+
+# Claude Code agent worktrees — ephemeral, local-only
+.claude/worktrees/
+
+# Claude Code scheduling skill runtime lock — held by the active session
+.claude/scheduled_tasks.lock

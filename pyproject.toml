@@ -1,0 +1,22 @@
+[tool.pytest.ini_options]
+# asyncio_mode = "auto":  pytest-asyncio automatically handles every async def
+# test function and async def fixture without requiring @pytest.mark.asyncio or
+# @pytest_asyncio.fixture.  This fixes the "async fixture not handled" errors
+# that turned into hard failures under pytest-asyncio strict mode (its default
+# since 0.19).
+#
+# asyncio_default_fixture_loop_scope / asyncio_default_test_loop_scope =
+# "function":  Each test function gets its own isolated event loop.  Without
+# this, fixtures can share a loop across module boundaries, which causes
+# "RuntimeError: Runner.run() cannot be called from a running event loop" on
+# Python 3.11+ and "django.core.exceptions.SynchronousOnlyOperation" in Django
+# test fixtures that run inside a still-active async context from a previous test.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
+# Hard-fail at startup when pytest-asyncio < 0.26 is installed.
+# asyncio_default_fixture_loop_scope was added in 0.24;
+# asyncio_default_test_loop_scope was added in 0.26.
+# Earlier versions silently ignore these keys, leaving per-function loop
+# isolation inactive — the exact silent-failure this guard is meant to prevent.
+required_plugins = ["pytest-asyncio>=0.26"]

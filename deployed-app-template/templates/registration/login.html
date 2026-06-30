@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Log in — {{ workflow_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 380px; margin: 60px auto;">
+    <h1>Log in</h1>
+    {% if form.errors %}
+        <p style="color:#a02020">Invalid username or password.</p>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        <p>
+            <label for="id_username">Username</label><br>
+            <input id="id_username" type="text" name="username" required autofocus
+                   style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px">
+        </p>
+        <p>
+            <label for="id_password">Password</label><br>
+            <input id="id_password" type="password" name="password" required
+                   style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px">
+        </p>
+        <button class="btn" type="submit">Log in</button>
+        <input type="hidden" name="next" value="{{ next }}">
+    </form>
+</div>
+{% endblock %}

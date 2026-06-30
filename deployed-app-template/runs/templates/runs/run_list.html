@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Runs — {{ workflow_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Runs</h1>
+    <p class="meta">
+        {% if user.is_staff %}Showing all runs (admin view).{% else %}Showing your runs.{% endif %}
+    </p>
+    <p><a class="btn" href="{% url 'run_new' %}">+ New run</a></p>
+    {% if runs %}
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    {% if user.is_staff %}<th>User</th>{% endif %}
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Finished</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for run in runs %}
+                <tr>
+                    <td>#{{ run.pk }}</td>
+                    {% if user.is_staff %}<td>{{ run.user.username }}</td>{% endif %}
+                    <td><span class="status status-{{ run.status }}">{{ run.get_status_display }}</span></td>
+                    <td class="meta">{{ run.created_at|date:"Y-m-d H:i" }}</td>
+                    <td class="meta">{% if run.finished_at %}{{ run.finished_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                    <td><a href="{% url 'run_detail' run.pk %}">view</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No runs yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

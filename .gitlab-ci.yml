@@ -1,0 +1,142 @@
+# GitLab CI pipeline for the Workflow Builder.
+#
+# DISABLED 2026-05-08 — this project has no working untagged runner, so
+# every pipeline since the config landed (commit fac35fa, 2026-05-06)
+# has died with `stuck_or_timeout_failure` (no runner ever picked up
+# the jobs). The four runners listed as `online` for this project are
+# k8s-tagged ones reserved for other workloads; the previously-active
+# untagged runners (etna-*, dc2-*, gitlab-shared-runners) are all
+# stale. Until ops registers a working runner — or until this config
+# is taught the right `tags:` for the k8s runners — every pipeline
+# launch creates ~1h12min of "queued" noise on every push and MR.
+#
+# The `workflow.rules: when: never` block below suppresses pipeline
+# creation entirely. The job definitions are kept verbatim so re-enable
+# is a one-block revert: replace this rules: with the original three
+# rules below (preserved as comments) once a runner is back.
+#
+# Tracking: ask ops for a runner that accepts untagged jobs; remove
+# this block when fixed.
+#
+# Original trigger policy (re-enable by uncommenting and deleting the
+# `when: never` rule):
+#   workflow:
+#     rules:
+#       - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+#       - if: '$CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS'
+#         when: never
+#       - if: '$CI_PIPELINE_SOURCE == "push"'
+
+workflow:
+  rules:
+    - when: never
+
+stages:
+  - test
+
+# Pin Python 3.11 so all CI jobs share one interpreter; bump deliberately,
+# not via cache evictions.
+#
+# Cache key files are capped at 2 by GitLab. The default cache covers the
+# files installed by `lint`, `test-unit`, and `test-integration`
+# (requirements.txt + requirements-test.txt). `test-browser` overrides the
+# cache to swap requirements-test.txt for requirements-dev.txt so its own
+# dep edits invalidate the browser-job cache.
+default:
+  image: python:3.11-slim
+  interruptible: true
+  cache:
+    key:
+      files:
+        - requirements.txt
+        - requirements-test.txt
+    paths:
+      - .pip-cache/
+  before_script:
+    - python --version
+    - pip install --cache-dir .pip-cache -r requirements-test.txt
+
+# Mirror the local Stop-hook ruff check (.claude/run-stop-checks.sh) so a
+# contributor working without that hook can't land lint regressions.
+lint:
+  stage: test
+  before_script:
+    - python --version
+    - pip install --cache-dir .pip-cache ruff
+  script:
+    - ruff check api/ tests/
+
+# Fast unit lane. No API keys, no live services. Also produces a Cobertura
+# report so unit-only paths (combiner, static_analyzer, prompts/loader)
+# show up in the MR coverage widget — GitLab merges coverage_report uploads
+# across jobs in the same pipeline, so this job + test-integration together
+# cover the full api/ tree.
+test-unit:
+  stage: test
+  script:
+    - pytest tests -m unit -v --tb=short --cov=api --cov-report=xml:coverage-unit.xml --cov-report=term
+  coverage: '/TOTAL.+ ([0-9]{1,3}%)/'
+  artifacts:
+    when: on_success
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage-unit.xml
+    paths:
+      - coverage-unit.xml
+    expire_in: 1 week
+
+# Full integration suite (everything not already covered by `test-unit`).
+# Requires LIGHTON_API_KEY (Paradigm) and ANTHROPIC_API_KEY (Claude). The
+# guards run in `before_script` ahead of pip install so a missing-secret
+# run aborts in <1s instead of waiting on a multi-second dependency install
+# only to fail with cryptic auth errors (or, worse, going green with whole
+# test classes silently `pytest.skip`-ed).
+#
+# `artifacts.when: on_success` keeps failed runs from polluting the MR
+# coverage widget with the partial coverage.xml that pytest-cov writes
+# when an individual test fails mid-run.
+test-integration:
+  stage: test
+  before_script:
+    - ': "${LIGHTON_API_KEY:?LIGHTON_API_KEY CI variable must be set — see GitLab → Settings → CI/CD → Variables}"'
+    - ': "${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY CI variable must be set — see GitLab → Settings → CI/CD → Variables}"'
+    - python --version
+    - pip install --cache-dir .pip-cache -r requirements-test.txt
+  script:
+    - pytest tests -v --tb=short -m "not unit" --cov=api --cov-report=xml:coverage-integration.xml --cov-report=term
+  coverage: '/TOTAL.+ ([0-9]{1,3}%)/'
+  artifacts:
+    when: on_success
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage-integration.xml
+    paths:
+      - coverage-integration.xml
+    expire_in: 1 week
+
+# Opt-in Playwright browser suite. Triggered manually from the pipeline
+# view, so the Chromium download only runs when a reviewer asks.
+# `allow_failure: true` keeps a failed manual run from retroactively
+# failing the pipeline.
+test-browser:
+  stage: test
+  when: manual
+  allow_failure: true
+  cache:
+    key:
+      files:
+        - requirements.txt
+        - requirements-dev.txt
+    paths:
+      - .pip-cache/
+      - .playwright-cache/
+  variables:
+    PLAYWRIGHT_BROWSERS_PATH: .playwright-cache/
+  before_script:
+    - python --version
+    - pip install --cache-dir .pip-cache -r requirements-dev.txt
+    - playwright install --with-deps chromium
+  script:
+    - pytest tests/browser -v --tb=short

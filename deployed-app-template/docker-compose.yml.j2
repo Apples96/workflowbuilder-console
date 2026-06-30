@@ -1,0 +1,98 @@
+services:
+  db:
+    image: postgres:13
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d {{ workflow_slug }}_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # One-shot bootstrap: migrate, collectstatic, create the initial
+  # superuser. `restart: "no"` is deliberate — if start_helper.py
+  # rejects the password (too short, all-numeric, common, similar to
+  # email, etc.) we want the operator to see the error once and fix it,
+  # not watch a crash loop scroll the error off-screen. The `web` and
+  # `qworker` services gate on this completing successfully, so a
+  # bootstrap failure prevents the rest of the stack from starting.
+  web-init:
+    build: .
+    command: ./bootstrap.sh
+    volumes:
+      - static_volume:/code/static
+      - media_volume:/code/media
+    env_file:
+      - docker-api.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DOCKER=1
+      - DEBUG=0
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build: .
+    command: ./start.sh gunicorn --config gunicorn.conf.py main.wsgi:application
+    volumes:
+      - static_volume:/code/static
+      - media_volume:/code/media
+    expose:
+      - "8000"
+    env_file:
+      - docker-api.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DOCKER=1
+      - DEBUG=0
+    depends_on:
+      db:
+        condition: service_healthy
+      web-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  qworker:
+    build: .
+    command: ./start-worker.sh
+    volumes:
+      - media_volume:/code/media
+    env_file:
+      - docker-api.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DOCKER=1
+      - DEBUG=0
+    depends_on:
+      db:
+        condition: service_healthy
+      web-init:
+        condition: service_completed_successfully
+      web:
+        condition: service_started
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./conf/nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - static_volume:/code/static:ro
+      - media_volume:/code/media:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  static_volume:
+  media_volume:

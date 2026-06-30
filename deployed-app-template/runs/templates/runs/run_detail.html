@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Run #{{ run.pk }} — {{ workflow_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Run #{{ run.pk }}</h1>
+    <p>
+        <span class="status status-{{ run.status }}">{{ run.get_status_display }}</span>
+        <span class="meta">created {{ run.created_at|date:"Y-m-d H:i" }}{% if run.finished_at %} — finished {{ run.finished_at|date:"Y-m-d H:i" }}{% endif %}</span>
+    </p>
+
+    <h2>Inputs</h2>
+    {% if uploaded_files %}
+        <ul>
+            {% for uf in uploaded_files %}
+                <li>
+                    <strong>{{ uf.kind|default:"file" }}</strong>:
+                    <a href="{{ uf.file.url }}">{{ uf.filename }}</a>
+                    {% if uf.paradigm_file_id %}<span class="meta">(paradigm id: {{ uf.paradigm_file_id }})</span>{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="meta">No input files.</p>
+    {% endif %}
+    {% if run.user_input %}
+        <h3>Instructions</h3>
+        <pre>{{ run.user_input }}</pre>
+    {% endif %}
+
+    {% if run.status == 'failed' %}
+        <h2>Error</h2>
+        <pre style="background:#fff5f5;color:#700">{{ run.error_text }}</pre>
+    {% endif %}
+
+    {% if run.status == 'completed' or run.status == 'failed' %}
+        <h2>Download report</h2>
+        <details class="report-dropdown">
+            <summary class="btn">📄 Download Report ▾</summary>
+            <ul style="list-style: none; padding: 8px 0; margin: 4px 0; border: 1px solid #ddd; border-radius: 4px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.1); display: inline-block;">
+                <li><a class="btn" style="display: block; padding: 6px 12px;" href="{% url 'run_report' run.pk %}?format=pdf">📄 PDF</a></li>
+                <li><a class="btn" style="display: block; padding: 6px 12px;" href="{% url 'run_report' run.pk %}?format=docx">📝 DOCX</a></li>
+            </ul>
+        </details>
+    {% endif %}
+
+    {% if run.cells_trace_json %}
+        <h2>Cells trace</h2>
+        <details>
+            <summary>Show full trace</summary>
+            <pre>{{ run.cells_trace_json|pprint }}</pre>
+        </details>
+    {% endif %}
+
+</div>
+{% endblock %}
